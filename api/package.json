@@ -6,7 +6,7 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "seed:build": "node scripts/build-seed.mjs",
-    "seed:remote": "wrangler d1 execute where2sit --remote --file seed.sql",
+    "seed:remote:WIPES_SUGGESTIONS": "wrangler d1 execute where2sit --remote --file seed.sql",
     "migrate:remote": "wrangler d1 migrations apply where2sit --remote"
   },
   "devDependencies": {

@@ -203,6 +203,10 @@ export default function ScreenDetails() {
           setSelectedScreen(updatedScreen);
         }
       }
+      const bestSeatRes = await fetch(`${API_URL}/screens/${params.screenId}/best_seat`);
+      if (bestSeatRes.ok) {
+        setBestSeat(await bestSeatRes.json());
+      }
       setShowSuggestionForm(false);
 
     } catch (err: any) {
