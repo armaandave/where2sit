@@ -1,6 +1,7 @@
 "use client"
 
-import { useRouter, useSearchParams } from "next/navigation"
+import { API_URL } from "@/lib/api"
+import { useParams, useRouter, useSearchParams } from "next/navigation"
 import React, { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -55,7 +56,8 @@ function formatAddress(theater: Theater | null) {
   return theater.address || theater.street || "";
 }
 
-export default function TheatersByCity({ params }: { params: { city: string } }) {
+export default function TheatersByCity() {
+  const params = useParams<{ city: string }>()
   const router = useRouter()
   const searchParams = useSearchParams()
   const chainFilter = searchParams.get("chain") || "all"
@@ -74,7 +76,7 @@ export default function TheatersByCity({ params }: { params: { city: string } })
       setLoading(true)
       setError(null)
       try {
-        const res = await fetch(`https://bestseat.fly.dev/theaters/by_city/${params.city}`)
+        const res = await fetch(`${API_URL}/theaters/by_city/${params.city}`)
         if (res.status === 404) {
           setTheaters([]) // No theaters found, treat as empty results
           setError(null)
@@ -122,7 +124,7 @@ export default function TheatersByCity({ params }: { params: { city: string } })
     setTheaterLoading(true)
     setError(null)
     try {
-      const res = await fetch(`https://bestseat.fly.dev/theaters/${theater.id}`)
+      const res = await fetch(`${API_URL}/theaters/${theater.id}`)
       if (!res.ok) {
         throw new Error("Failed to fetch theater details")
       }

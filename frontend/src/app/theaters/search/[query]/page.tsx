@@ -1,7 +1,8 @@
 "use client"
 
+import { API_URL } from "@/lib/api"
 import { useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
+import { useParams, useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { MapPin, ArrowLeft } from "lucide-react"
@@ -20,7 +21,8 @@ interface Theater {
   screens_count?: number
 }
 
-export default function TheaterSearchResults({ params }: { params: { query: string } }) {
+export default function TheaterSearchResults() {
+  const params = useParams<{ query: string }>()
   const router = useRouter()
   const [theaters, setTheaters] = useState<Theater[]>([])
   const [loading, setLoading] = useState(true)
@@ -34,7 +36,7 @@ export default function TheaterSearchResults({ params }: { params: { query: stri
       setLoading(true)
       setError(null)
       try {
-        const response = await fetch("https://bestseat.fly.dev/theaters")
+        const response = await fetch(`${API_URL}/theaters`)
         if (response.status === 404) {
           setTheaters([]) // No theaters found, treat as empty results
           setError(null)

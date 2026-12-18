@@ -1,7 +1,8 @@
 "use client"
 
+import { API_URL } from "@/lib/api"
 import { useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
+import { useParams, useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { MapPin, ArrowLeft } from "lucide-react"
@@ -46,7 +47,8 @@ function formatAddress(theater: Theater | null) {
   return theater.address || theater.street || "";
 }
 
-export default function TheaterDetails({ params }: { params: { city: string; id: string } }) {
+export default function TheaterDetails() {
+  const params = useParams<{ city: string; id: string }>()
   const router = useRouter()
   const [theater, setTheater] = useState<Theater | null>(null)
   const [loading, setLoading] = useState(true)
@@ -57,7 +59,7 @@ export default function TheaterDetails({ params }: { params: { city: string; id:
       setLoading(true)
       setError(null)
       try {
-        const res = await fetch(`https://bestseat.fly.dev/theaters/${params.id}`)
+        const res = await fetch(`${API_URL}/theaters/${params.id}`)
         if (!res.ok) {
           throw new Error("Failed to fetch theater details")
         }

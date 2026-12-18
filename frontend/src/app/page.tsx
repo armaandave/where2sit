@@ -1,5 +1,6 @@
 "use client"
 
+import { API_URL } from "@/lib/api"
 import { useState, useEffect, useCallback } from "react"
 import { useRouter } from "next/navigation"
 import { Input } from "@/components/ui/input"
@@ -40,7 +41,7 @@ export default function Home() {
   useEffect(() => {
     const fetchCities = async () => {
       try {
-        const response = await fetch("https://bestseat.fly.dev/cities")
+        const response = await fetch(`${API_URL}/cities`)
         if (!response.ok) {
           throw new Error(`HTTP error! status: ${response.status}`)
         }
@@ -54,7 +55,7 @@ export default function Home() {
 
     const fetchAllTheaters = async () => {
       try {
-        const response = await fetch("https://bestseat.fly.dev/theaters")
+        const response = await fetch(`${API_URL}/theaters`)
         if (!response.ok) {
           throw new Error(`HTTP error! status: ${response.status}`)
         }

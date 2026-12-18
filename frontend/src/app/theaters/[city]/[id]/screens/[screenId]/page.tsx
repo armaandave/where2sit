@@ -1,7 +1,8 @@
 "use client"
 
+import { API_URL } from "@/lib/api"
 import { useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
+import { useParams, useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { MapPin, ArrowLeft } from "lucide-react"
@@ -43,7 +44,8 @@ interface Theater {
   screens?: Screen[]
 }
 
-export default function ScreenDetails({ params }: { params: { city: string; id: string; screenId: string } }) {
+export default function ScreenDetails() {
+  const params = useParams<{ city: string; id: string; screenId: string }>()
   const router = useRouter()
   const [theater, setTheater] = useState<Theater | null>(null)
   const [selectedScreen, setSelectedScreen] = useState<Screen | null>(null)
@@ -72,7 +74,7 @@ export default function ScreenDetails({ params }: { params: { city: string; id: 
       setLoading(true)
       setError(null)
       try {
-        const res = await fetch(`https://bestseat.fly.dev/theaters/${params.id}`)
+        const res = await fetch(`${API_URL}/theaters/${params.id}`)
         if (!res.ok) {
           throw new Error("Failed to fetch theater details")
         }
@@ -88,7 +90,7 @@ export default function ScreenDetails({ params }: { params: { city: string; id: 
         }
 
         // Fetch best seat suggestion
-        const bestSeatRes = await fetch(`https://bestseat.fly.dev/screens/${params.screenId}/best_seat`)
+        const bestSeatRes = await fetch(`${API_URL}/screens/${params.screenId}/best_seat`)
         if (bestSeatRes.ok) {
           const bestSeatData = await bestSeatRes.json()
           setBestSeat(bestSeatData)
@@ -170,7 +172,7 @@ export default function ScreenDetails({ params }: { params: { city: string; id: 
     }
 
     try {
-      const response = await fetch(`https://bestseat.fly.dev/screens/${params.screenId}/suggest_best_seat`, {
+      const response = await fetch(`${API_URL}/screens/${params.screenId}/suggest_best_seat`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -193,7 +195,7 @@ export default function ScreenDetails({ params }: { params: { city: string; id: 
       setSeatError(null);
       setNotesError(null);
       // After successful submission, re-fetch screen data to update displayed best seat
-      const updatedRes = await fetch(`https://bestseat.fly.dev/theaters/${params.id}`);
+      const updatedRes = await fetch(`${API_URL}/theaters/${params.id}`);
       if (updatedRes.ok) {
         const updatedData = await updatedRes.json();
         const updatedScreen = updatedData.screens?.find((s: Screen) => s.id.toString() === params.screenId);

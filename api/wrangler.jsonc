@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "where2sit-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "where2sit",
+      "database_id": "4070dc4e-6c70-4e2e-b243-0ea6eea5942f",
+      "migrations_dir": "migrations"
+    }
+  ]
+}
