@@ -1,42 +1,16 @@
 export default function Loading() {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
-      <div className="container mx-auto px-4 py-8">
-        <div className="text-center mb-12">
-          <h1 className="text-4xl md:text-6xl font-bold text-gray-900 mb-4">Best Seat Finder</h1>
-        </div>
-
-        <div className="max-w-4xl mx-auto pb-8">
-          <div className="mb-8 text-center">
-            <div className="h-6 w-48 bg-gray-200 rounded animate-pulse mx-auto"></div>
-          </div>
-
-          <div className="mb-8 flex justify-center">
-            <div className="bg-white/80 backdrop-blur-sm border-0 shadow-lg w-full max-w-lg p-4 rounded-lg">
-              <div className="flex items-center gap-4">
-                <div className="h-4 w-24 bg-gray-200 rounded animate-pulse"></div>
-                <div className="h-10 w-48 bg-gray-200 rounded animate-pulse"></div>
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-8">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="w-full shadow-lg border-0 bg-white/80 backdrop-blur-sm rounded-lg p-8">
-                <div className="space-y-4">
-                  <div>
-                    <div className="flex items-start justify-between mb-2">
-                      <div className="h-8 w-64 bg-gray-200 rounded animate-pulse"></div>
-                      <div className="h-6 w-24 bg-gray-200 rounded animate-pulse"></div>
-                    </div>
-                    <div className="h-6 w-48 bg-gray-200 rounded animate-pulse"></div>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 space-y-6">
+      <div className="h-4 w-32 rounded bg-zinc-200/70 animate-pulse" />
+      <div className="space-y-2 pb-6 border-b border-zinc-200/80">
+        <div className="h-9 w-56 rounded-lg bg-zinc-200/80 animate-pulse" />
+        <div className="h-4 w-44 rounded bg-zinc-200/60 animate-pulse" />
+      </div>
+      <div className="space-y-3">
+        {Array.from({ length: 5 }).map((_, i) => (
+          <div key={i} className="h-28 rounded-2xl border border-zinc-200/70 bg-white animate-pulse" />
+        ))}
       </div>
     </div>
   )
-} 
+}

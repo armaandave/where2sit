@@ -1,2 +1,7 @@
 .env
-alembic.ini 
+alembic.ini
+.DS_Store
+__pycache__/
+node_modules/
+pipeline/cache/
+pipeline/data/sql_chunks/

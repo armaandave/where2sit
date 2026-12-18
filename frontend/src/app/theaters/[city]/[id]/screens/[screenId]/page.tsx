@@ -1,333 +1,445 @@
 "use client"
 
-import { API_URL } from "@/lib/api"
-import { useEffect, useState } from "react"
-import { useParams, useRouter } from "next/navigation"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
-import { MapPin, ArrowLeft } from "lucide-react"
+import React, { useEffect, useState } from "react"
+import Link from "next/link"
+import { useParams } from "next/navigation"
+import { Check, ChevronRight, MessageSquare, Plus, X } from "lucide-react"
+import {
+  API_URL,
+  BestSeatResponse,
+  ScreenItem,
+  Theater,
+  cityHref,
+  theaterHref,
+} from "@/lib/api"
+import AuditoriumMap from "@/components/AuditoriumMap"
 import Loading from "./loading"
-import { Label } from "@/components/ui/label"
-import { Input } from "@/components/ui/input"
-import { Textarea } from "@/components/ui/textarea"
-import React from "react"
-import CharactersRemaining from "@/components/CharactersRemaining"
 
-// API types
-interface BestSeatSuggestion {
-  id: number;
-  suggested_seat: string;
-  user_notes: string | null;
-  timestamp: string; // Assuming ISO string from backend
+const FORBIDDEN_WORDS = [
+  "fuck", "shit", "bitch", "asshole", "dick", "pussy", "bastard", "slut",
+  "cunt", "faggot", "nigger", "retard", "whore", "rape", "nazi", "hitler",
+  "chink", "spic", "kike", "coon", "dyke", "tranny", "kill yourself",
+]
+
+function validateSeat(seat: string): boolean {
+  return /^[A-Za-z]{1,2}[0-9]{1,2}$/.test(seat) && seat.length <= 4
 }
 
-interface Screen {
-  id: number | string
-  name: string
-  screen_number?: number
-  type?: string
-  suggestions?: BestSeatSuggestion[]; // Use this for best seat recommendation
+function containsProfanity(text: string): boolean {
+  const lower = text.toLowerCase()
+  return FORBIDDEN_WORDS.some((w) => lower.includes(w))
 }
 
-interface Theater {
-  id: number | string
-  name: string
-  brand?: string
-  chain?: string
-  address?: string | { street?: string; city?: string; state?: string; postcode?: string; country?: string }
-  street?: string
-  city?: string
-  state?: string
-  country?: string
-  postcode?: string
-  screens_count?: number
-  screens?: Screen[]
+function formatRelativeDate(iso: string): string {
+  try {
+    const d = new Date(iso)
+    return d.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    })
+  } catch {
+    return ""
+  }
 }
 
-export default function ScreenDetails() {
+export default function ScreenDetailsPage() {
   const params = useParams<{ city: string; id: string; screenId: string }>()
-  const router = useRouter()
   const [theater, setTheater] = useState<Theater | null>(null)
-  const [selectedScreen, setSelectedScreen] = useState<Screen | null>(null)
+  const [screen, setScreen] = useState<ScreenItem | null>(null)
+  const [bestSeat, setBestSeat] = useState<BestSeatResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [showSuggestionForm, setShowSuggestionForm] = useState(false);
-  const [suggestedSeat, setSuggestedSeat] = useState("");
-  const [userNotes, setUserNotes] = useState("");
-  const [submissionMessage, setSubmissionMessage] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [bestSeat, setBestSeat] = useState<BestSeatSuggestion | null>(null);
-  const [seatError, setSeatError] = useState<string | null>(null);
-  const [notesError, setNotesError] = useState<string | null>(null);
 
-  // Forbidden words list for client-side validation
-  const forbiddenWords = [
-    "fuck", "shit", "bitch", "asshole", "dick", "pussy", "bastard", "slut",
-    "cunt", "faggot", "nigger", "retard", "whore", "rape", "nazi", "hitler",
-    "chink", "spic", "kike", "coon", "dyke", "tranny", "moron", "fag", "crap",
-    "dumbass", "jackass", "twat", "cock", "balls", "suckmydick", "kill yourself",
-    "gas the jews", "heil hitler"
-  ];
+  const [showForm, setShowForm] = useState(false)
+  const [suggestedSeat, setSuggestedSeat] = useState("")
+  const [userNotes, setUserNotes] = useState("")
+  const [seatError, setSeatError] = useState<string | null>(null)
+  const [notesError, setNotesError] = useState<string | null>(null)
+  const [formError, setFormError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+  const [justSaved, setJustSaved] = useState<string | null>(null)
+
+  const loadData = async () => {
+    try {
+      const [theaterRes, bestRes] = await Promise.all([
+        fetch(`${API_URL}/theaters/${params.id}`),
+        fetch(`${API_URL}/screens/${params.screenId}/best_seat?optional=1`),
+      ])
+
+      if (!theaterRes.ok) throw new Error("Theater not found.")
+      const tData: Theater = await theaterRes.json()
+      setTheater(tData)
+
+      const found = tData.screens?.find((s) => String(s.id) === params.screenId)
+      if (!found) throw new Error("Screen not found.")
+      setScreen(found)
+
+      if (bestRes.ok) {
+        const bData: BestSeatResponse = await bestRes.json()
+        setBestSeat(bData.suggested_seat ? bData : null)
+      } else {
+        setBestSeat(null)
+      }
+    } catch (err: any) {
+      setError(err.message || "Unable to load screen details.")
+    } finally {
+      setLoading(false)
+    }
+  }
 
   useEffect(() => {
-    const fetchTheater = async () => {
-      setLoading(true)
-      setError(null)
-      try {
-        const res = await fetch(`${API_URL}/theaters/${params.id}`)
-        if (!res.ok) {
-          throw new Error("Failed to fetch theater details")
-        }
-        const data = await res.json()
-        setTheater(data)
-        
-        // Find the selected screen
-        const screen = data.screens?.find((s: Screen) => s.id.toString() === params.screenId)
-        if (screen) {
-          setSelectedScreen(screen)
-        } else {
-          throw new Error("Screen not found")
-        }
-
-        // Fetch best seat suggestion
-        const bestSeatRes = await fetch(`${API_URL}/screens/${params.screenId}/best_seat`)
-        if (bestSeatRes.ok) {
-          const bestSeatData = await bestSeatRes.json()
-          setBestSeat(bestSeatData)
-        }
-        // Don't treat 404 as an error - it just means no suggestions yet
-      } catch (err) {
-        setError("Failed to fetch theater details")
-      } finally {
-        setLoading(false)
-      }
-    }
-
-    fetchTheater()
+    setLoading(true)
+    setError(null)
+    loadData()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.id, params.screenId])
 
-  // Add validation function
-  const validateSeatNumber = (seat: string): boolean => {
-    // Allow format like "F10" or "A1" - letter followed by number
-    const seatPattern = /^[A-Za-z][0-9]+$/;
-    return seatPattern.test(seat);
-  };
-
-  // Add validation function for notes
-  const validateUserNotes = (notes: string): boolean => {
-    if (!notes) return true; // Allow empty notes
-    const lowerCaseNotes = notes.toLowerCase();
-    return !forbiddenWords.some(word => lowerCaseNotes.includes(word));
-  };
-
-  // Update the onChange handler for suggestedSeat
-  const handleSeatChange = (value: string) => {
-    const upperValue = value.toUpperCase(); // Convert to uppercase
-    setSuggestedSeat(upperValue);
-    
-    if (!upperValue) {
-      setSeatError(null);
-    } else if (!validateSeatNumber(upperValue)) {
-      setSeatError("Please enter a valid seat number (e.g., F10)");
+  const handleSeatChange = (val: string) => {
+    const clean = val.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4)
+    setSuggestedSeat(clean)
+    setFormError(null)
+    if (!clean) setSeatError(null)
+    else if (!validateSeat(clean)) {
+      setSeatError("Use a row letter and seat number, like G10.")
     } else {
-      setSeatError(null);
+      setSeatError(null)
     }
-  };
+  }
 
-  // New onChange handler for user notes
-  const handleNotesChange = (value: string) => {
-    setUserNotes(value);
-    if (!validateUserNotes(value)) {
-      setNotesError("Your notes contain forbidden language. Please revise.");
+  const handleNotesChange = (val: string) => {
+    const clipped = val.slice(0, 140)
+    setUserNotes(clipped)
+    setFormError(null)
+    if (clipped && containsProfanity(clipped)) {
+      setNotesError("Please keep notes respectful and clean.")
     } else {
-      setNotesError(null);
+      setNotesError(null)
     }
-  };
+  }
 
-  // Update the form submission handler
-  const handleSubmitSuggestion = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    setSubmissionMessage(null);
-    setError(null);
-    setNotesError(null);
+  const handleMapSelect = (code: string) => {
+    setShowForm(true)
+    handleSeatChange(code)
+  }
 
-    if (!suggestedSeat.trim()) {
-      setError("Please enter a suggested seat.");
-      setIsSubmitting(false);
-      return;
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setFormError(null)
+    setJustSaved(null)
+
+    const seat = suggestedSeat.trim().toUpperCase()
+    if (!seat || !validateSeat(seat)) {
+      setSeatError("Enter a valid seat like G10.")
+      return
     }
-
-    if (!validateSeatNumber(suggestedSeat)) {
-      setError("Please enter a valid seat number (e.g., F10)");
-      setIsSubmitting(false);
-      return;
-    }
-
-    // Client-side validation for notes before submission
-    if (userNotes && !validateUserNotes(userNotes)) {
-      setNotesError("Your notes contain forbidden language. Please revise.");
-      setIsSubmitting(false);
-      return;
+    if (userNotes && containsProfanity(userNotes)) {
+      setNotesError("Please keep notes respectful and clean.")
+      return
     }
 
+    setSubmitting(true)
     try {
-      const response = await fetch(`${API_URL}/screens/${params.screenId}/suggest_best_seat`, {
+      const res = await fetch(`${API_URL}/screens/${params.screenId}/suggest_best_seat`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          suggested_seat: suggestedSeat,
-          user_notes: userNotes || null,
+          suggested_seat: seat,
+          user_notes: userNotes.trim() || null,
         }),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.detail || "Failed to submit suggestion.");
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        throw new Error(data.detail || "Could not save suggestion.")
       }
-
-      const data = await response.json();
-      setSubmissionMessage(data.message);
-      setSuggestedSeat("");
-      setUserNotes("");
-      setSeatError(null);
-      setNotesError(null);
-      // After successful submission, re-fetch screen data to update displayed best seat
-      const updatedRes = await fetch(`${API_URL}/theaters/${params.id}`);
-      if (updatedRes.ok) {
-        const updatedData = await updatedRes.json();
-        const updatedScreen = updatedData.screens?.find((s: Screen) => s.id.toString() === params.screenId);
-        if (updatedScreen) {
-          setSelectedScreen(updatedScreen);
-        }
-      }
-      const bestSeatRes = await fetch(`${API_URL}/screens/${params.screenId}/best_seat`);
-      if (bestSeatRes.ok) {
-        setBestSeat(await bestSeatRes.json());
-      }
-      setShowSuggestionForm(false);
-
+      setSuggestedSeat("")
+      setUserNotes("")
+      setShowForm(false)
+      setJustSaved(seat)
+      await loadData()
     } catch (err: any) {
-      setError(err.message);
+      setFormError(err.message || "Could not save suggestion.")
     } finally {
-      setIsSubmitting(false);
+      setSubmitting(false)
     }
-  };
+  }
+
+  if (loading) return <Loading />
+
+  if (error || !theater || !screen) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-20 text-center">
+        <h1 className="font-display text-2xl font-semibold text-zinc-950">
+          Screen not found
+        </h1>
+        <p className="mt-2 text-sm text-zinc-500">{error || "Unable to load screen."}</p>
+        <Link
+          href="/"
+          className="mt-6 inline-flex h-9 items-center px-4 rounded-lg bg-zinc-950 text-white text-sm font-medium hover:bg-zinc-800 transition-colors"
+        >
+          Back to home
+        </Link>
+      </div>
+    )
+  }
+
+  const cityName = theater.city || theater.address?.city || decodeURIComponent(params.city)
+  const stateName = theater.state || theater.address?.state
+  const screenTitle = screen.name || `Screen ${screen.screen_number}`
+
+  // Active preview seat on the diagram: form input while editing, otherwise community consensus
+  const activeSeat =
+    showForm && validateSeat(suggestedSeat)
+      ? suggestedSeat
+      : bestSeat?.suggested_seat || null
+
+  const secondarySeats = (bestSeat?.tally || [])
+    .slice(1, 5)
+    .map((t) => t.suggested_seat)
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
-      <div className="container mx-auto px-4 py-8 relative">
-        {/* Header */}
-        <div className="text-center mb-12">
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
+      {/* Breadcrumb */}
+      <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6">
+        <Link href="/" className="hover:text-zinc-900 transition-colors">
+          Home
+        </Link>
+        <ChevronRight className="w-3.5 h-3.5" />
+        <Link
+          href={cityHref(cityName, stateName)}
+          className="hover:text-zinc-900 transition-colors"
+        >
+          {cityName}
+          {stateName ? `, ${stateName}` : ""}
+        </Link>
+        <ChevronRight className="w-3.5 h-3.5" />
+        <Link
+          href={theaterHref(theater)}
+          className="hover:text-zinc-900 transition-colors truncate max-w-[200px]"
+        >
+          {theater.name}
+        </Link>
+        <ChevronRight className="w-3.5 h-3.5" />
+        <span className="text-zinc-700 font-medium">{screenTitle}</span>
+      </nav>
+
+      {/* Screen Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-zinc-200/80">
+        <div>
+          <div className="text-xs font-medium text-zinc-500">{theater.name}</div>
+          <h1 className="mt-1 font-display text-3xl font-semibold tracking-[-0.03em] text-zinc-950">
+            {screenTitle}
+          </h1>
         </div>
 
-        {/* Back Button */}
-        <Button
-          variant="ghost"
-          onClick={() => router.back()}
-          className="absolute top-6 left-6 z-10 px-4 py-2 text-base font-medium hover:bg-white/60 rounded-lg shadow-none"
+        <button
+          type="button"
+          onClick={() => {
+            setShowForm((prev) => !prev)
+            setJustSaved(null)
+          }}
+          className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl bg-zinc-950 text-white text-sm font-medium hover:bg-zinc-800 transition-colors shrink-0"
         >
-          <ArrowLeft className="w-5 h-5 mr-2" />
-          Back
-        </Button>
+          {showForm ? (
+            <>
+              <X className="w-4 h-4" />
+              Close form
+            </>
+          ) : (
+            <>
+              <Plus className="w-4 h-4" />
+              Suggest a seat
+            </>
+          )}
+        </button>
+      </div>
 
-        {/* Screen Details */}
-        <div className="max-w-2xl mx-auto">
-          {loading ? (
-            <div className="text-center text-gray-500">Loading screen details...</div>
-          ) : error ? (
-            <div className="text-center text-red-500">{error}</div>
-          ) : theater && selectedScreen ? (
-            <div className="space-y-8">
-              {/* Screen Info */}
-              <div className="text-center">
-                <h2 className="text-3xl font-bold text-gray-900 mb-2">
-                  {theater.name} - {selectedScreen.name || `Screen ${selectedScreen.screen_number}`}
-                </h2>
-                <p className="text-gray-600 mb-2">{selectedScreen.type || ""}</p>
-              </div>
+      {justSaved && (
+        <div className="mt-5 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 text-sm text-emerald-800">
+          <Check className="w-4 h-4 shrink-0" />
+          <span>
+            Saved your recommendation for seat{" "}
+            <strong className="font-mono">{justSaved}</strong>.
+          </span>
+        </div>
+      )}
 
-              {/* Best Seat Display */}
-              <Card className="shadow-xl border-0 bg-white/90 backdrop-blur-sm">
-                <CardContent className="p-6">
-                  <div className="py-8 text-center">
-                    <div className="space-y-6">
-                      {bestSeat ? (
-                        <div className="inline-flex items-center justify-center gap-3 bg-green-50 border border-green-200 rounded-lg px-6 py-4">
-                          <div className="w-8 h-8 bg-green-500 rounded-md flex items-center justify-center text-white text-lg">★</div>
-                          <span className="text-green-800 font-bold text-xl">Best Seat - {bestSeat.suggested_seat}</span>
-                        </div>
-                      ) : (
-                        <p className="text-gray-600 text-lg font-medium">No best seat recommendation yet.</p>
-                      )}
+      {/* Main Content Grid */}
+      <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left: Best Seat Summary + Form */}
+        <div className="lg:col-span-5 space-y-4">
+          <div className="rounded-2xl border border-zinc-200/80 bg-white p-6">
+            <div className="text-[11px] font-mono uppercase tracking-[0.16em] text-zinc-400">
+              Recommended seat
+            </div>
+
+            {bestSeat ? (
+              <div className="mt-4">
+                <div className="flex items-baseline gap-3">
+                  <span className="font-mono text-5xl font-semibold tracking-tight text-zinc-950">
+                    {bestSeat.suggested_seat}
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200/80 px-2.5 py-0.5 font-mono text-xs font-medium text-amber-800">
+                    {bestSeat.votes} {bestSeat.votes === 1 ? "pick" : "picks"}
+                  </span>
+                </div>
+
+                {bestSeat.user_notes && (
+                  <p className="mt-4 text-sm text-zinc-600 leading-relaxed border-t border-zinc-100 pt-4">
+                    &ldquo;{bestSeat.user_notes}&rdquo;
+                  </p>
+                )}
+
+                {bestSeat.tally && bestSeat.tally.length > 1 && (
+                  <div className="mt-5 pt-4 border-t border-zinc-100">
+                    <div className="text-[11px] font-medium text-zinc-400 mb-2">
+                      Other community picks
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {bestSeat.tally.slice(1, 6).map((item) => (
+                        <span
+                          key={item.suggested_seat}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 font-mono text-xs text-zinc-700"
+                        >
+                          <span className="font-semibold">{item.suggested_seat}</span>
+                          <span className="text-zinc-400">×{item.votes}</span>
+                        </span>
+                      ))}
                     </div>
                   </div>
-                </CardContent>
-              </Card>
-
-              {/* Suggest Best Seat Button */}
-              <div className="flex justify-center mt-6">
-                <Button
-                  onClick={() => setShowSuggestionForm(!showSuggestionForm)}
-                  className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg text-lg transition duration-300"
-                >
-                  {showSuggestionForm ? "Hide Suggestion Form" : "Suggest a Best Seat"}
-                </Button>
+                )}
               </div>
+            ) : (
+              <div className="mt-4">
+                <div className="font-display text-lg font-medium text-zinc-900">
+                  No seat pick yet
+                </div>
+                <p className="mt-1.5 text-sm text-zinc-500 leading-relaxed">
+                  Been to {screenTitle}? Click a seat on the diagram or suggest the sweet spot
+                  for future moviegoers.
+                </p>
+                {!showForm && (
+                  <button
+                    type="button"
+                    onClick={() => setShowForm(true)}
+                    className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-zinc-950 underline underline-offset-4 hover:text-amber-700 transition-colors"
+                  >
+                    Add the first seat pick
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
 
-              {/* Best Seat Suggestion Form */}
-              {showSuggestionForm && (
-                <Card className="shadow-xl border-0 bg-white/90 backdrop-blur-sm mt-4">
-                  <CardContent className="p-6">
-                    <form onSubmit={handleSubmitSuggestion} className="space-y-4">
-                      <div className="space-y-2">
-                        <Label htmlFor="suggested-seat">Suggested Seat</Label>
-                        <CharactersRemaining
-                          value={suggestedSeat}
-                          maxLength={4}
-                          onChange={handleSeatChange}
-                          placeholder="e.g., F10"
-                          className={seatError ? "border-red-500" : ""}
-                          required={true}
-                          pattern="[A-Za-z][0-9]+"
-                        />
-                        {seatError && <p className="text-sm text-red-500 mt-1">{seatError}</p>}
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="user-notes">Notes (Optional)</Label>
-                        <CharactersRemaining
-                          as="textarea"
-                          value={userNotes}
-                          maxLength={100}
-                          onChange={handleNotesChange}
-                          placeholder="e.g., Great center view, low head obstruction"
-                          rows={3}
-                          className={notesError ? "border-red-500" : ""}
-                        />
-                        <p className="text-sm text-gray-500 mt-1">Please keep your notes respectful and avoid offensive language.</p>
-                        {notesError && <p className="text-sm text-red-500 mt-1">{notesError}</p>}
-                      </div>
-                      <Button
-                        type="submit"
-                        className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg transition duration-300"
-                        disabled={isSubmitting || !!seatError || !!notesError}
-                      >
-                        {isSubmitting ? "Submitting..." : "Submit Suggestion"}
-                      </Button>
-                      {submissionMessage && <p className="text-center text-green-600 mt-2">{submissionMessage}</p>}
-                      {error && <p className="text-center text-red-500 mt-2">{error}</p>}
-                    </form>
-                  </CardContent>
-                </Card>
-              )}
+          {/* Inline Suggestion Form */}
+          {showForm && (
+            <div className="rounded-2xl border border-zinc-900/15 bg-white p-6 shadow-sm">
+              <h2 className="font-display text-base font-semibold text-zinc-950">
+                Suggest the best seat
+              </h2>
+              <p className="mt-1 text-xs text-zinc-500">
+                Type a seat code or tap any seat on the diagram.
+              </p>
+
+              <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label htmlFor="seat-input" className="text-xs font-medium text-zinc-700">
+                      Seat code
+                    </label>
+                    <span className="font-mono text-[11px] text-zinc-400">
+                      {suggestedSeat.length}/4
+                    </span>
+                  </div>
+                  <input
+                    id="seat-input"
+                    type="text"
+                    value={suggestedSeat}
+                    onChange={(e) => handleSeatChange(e.target.value)}
+                    placeholder="e.g. G10"
+                    required
+                    className={`w-full h-10 px-3 rounded-lg border bg-white font-mono text-sm uppercase text-zinc-950 placeholder:text-zinc-400 placeholder:normal-case focus:outline-none transition-colors ${
+                      seatError
+                        ? "border-red-400 focus:border-red-500"
+                        : "border-zinc-200 focus:border-zinc-900"
+                    }`}
+                  />
+                  {seatError && <p className="mt-1 text-xs text-red-600">{seatError}</p>}
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label htmlFor="notes-input" className="text-xs font-medium text-zinc-700">
+                      Note <span className="text-zinc-400 font-normal">(optional)</span>
+                    </label>
+                    <span className="font-mono text-[11px] text-zinc-400">
+                      {userNotes.length}/140
+                    </span>
+                  </div>
+                  <textarea
+                    id="notes-input"
+                    rows={3}
+                    value={userNotes}
+                    onChange={(e) => handleNotesChange(e.target.value)}
+                    placeholder="Eye-level center, great legroom, no railing in view..."
+                    className={`w-full px-3 py-2.5 rounded-lg border bg-white text-sm text-zinc-950 placeholder:text-zinc-400 focus:outline-none resize-none transition-colors ${
+                      notesError
+                        ? "border-red-400 focus:border-red-500"
+                        : "border-zinc-200 focus:border-zinc-900"
+                    }`}
+                  />
+                  {notesError && <p className="mt-1 text-xs text-red-600">{notesError}</p>}
+                </div>
+
+                {formError && <p className="text-xs text-red-600">{formError}</p>}
+
+                <button
+                  type="submit"
+                  disabled={submitting || Boolean(seatError) || Boolean(notesError)}
+                  className="w-full h-10 rounded-xl bg-zinc-950 text-white text-sm font-medium hover:bg-zinc-800 disabled:opacity-40 transition-colors"
+                >
+                  {submitting ? "Saving..." : "Save seat pick"}
+                </button>
+              </form>
             </div>
-          ) : (
-            <div className="text-center text-gray-500">Screen not found</div>
+          )}
+        </div>
+
+        {/* Right: Interactive Auditorium Map + Recent Notes */}
+        <div className="lg:col-span-7 space-y-4">
+          <AuditoriumMap
+            highlightedSeat={activeSeat}
+            secondarySeats={secondarySeats}
+            onSelectSeat={handleMapSelect}
+          />
+
+          {bestSeat?.recent_suggestions && bestSeat.recent_suggestions.length > 0 && (
+            <div className="rounded-2xl border border-zinc-200/80 bg-white p-5">
+              <div className="flex items-center gap-2 text-xs font-medium text-zinc-500 mb-3">
+                <MessageSquare className="w-3.5 h-3.5 text-zinc-400" />
+                <span>Recent viewer notes</span>
+              </div>
+              <div className="divide-y divide-zinc-100">
+                {bestSeat.recent_suggestions.slice(0, 8).map((s) => (
+                  <div key={s.id} className="py-2.5 first:pt-0 last:pb-0 flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <span className="shrink-0 mt-0.5 rounded-md bg-zinc-100 px-2 py-0.5 font-mono text-xs font-semibold text-zinc-900">
+                        {s.suggested_seat}
+                      </span>
+                      <p className="text-sm text-zinc-600 leading-snug">
+                        {s.user_notes || <span className="text-zinc-400 italic">No note added</span>}
+                      </p>
+                    </div>
+                    <span className="shrink-0 font-mono text-[11px] text-zinc-400">
+                      {formatRelativeDate(s.timestamp)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
           )}
         </div>
       </div>
     </div>
   )
-} 
+}

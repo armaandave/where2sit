@@ -2,8 +2,18 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "main": ".open-next/worker.js",
   "name": "where2sit",
-  "compatibility_date": "2026-12-01",
+  "compatibility_date": "2026-12-18",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "routes": [
+    {
+      "pattern": "where2sit.com",
+      "custom_domain": true
+    },
+    {
+      "pattern": "www.where2sit.com",
+      "custom_domain": true
+    }
+  ],
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS"
@@ -15,5 +25,10 @@
       "service": "where2sit"
     }
   ],
-  "observability": { "enabled": true }
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  }
 }

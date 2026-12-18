@@ -1,275 +1,497 @@
 "use client"
 
-import { API_URL } from "@/lib/api"
-import { useState, useEffect, useCallback } from "react"
+import React, { useEffect, useRef, useState } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { Input } from "@/components/ui/input"
-import { Button } from "@/components/ui/button"
-import { MapPin, Search } from "lucide-react"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Label } from "@/components/ui/label"
-import * as motion from "motion/react-client"
-import MotionGradientButton from "@/components/MotionGradientButton"
+import {
+  Search,
+  MapPin,
+  Film,
+  ArrowRight,
+  CheckCircle2,
+  Loader2,
+  X,
+} from "lucide-react"
+import {
+  API_URL,
+  CitySummary,
+  SiteStats,
+  Theater,
+  cityHref,
+  theaterHref,
+} from "@/lib/api"
 
-interface Theater {
-  id: string;
-  name: string;
-  address?: {
-    street?: string;
-    city?: string;
-    state?: string;
-    postcode?: string;
-    country?: string;
-  };
-  brand?: string;
-  chain?: string;
-  screens_count: number;
-}
-
-export default function Home() {
+export default function HomePage() {
   const router = useRouter()
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [citySearchQuery, setCitySearchQuery] = useState("")
-  const [cities, setCities] = useState<string[]>([])
-  const [showSuggestions, setShowSuggestions] = useState(false)
-  const [theaterSearchQuery, setTheaterSearchQuery] = useState("")
-  const [allTheaters, setAllTheaters] = useState<Theater[]>([])
-  const [showTheaterSuggestions, setShowTheaterSuggestions] = useState(false)
-  const [isCitySearch, setIsCitySearch] = useState(false)
+  const [query, setQuery] = useState("")
+  const [focused, setFocused] = useState(false)
+  const [stats, setStats] = useState<SiteStats | null>(null)
+  const [cities, setCities] = useState<CitySummary[]>([])
+  const [loadingCities, setLoadingCities] = useState(true)
+  const [theaterHits, setTheaterHits] = useState<Theater[]>([])
+  const [searching, setSearching] = useState(false)
+  const [activeIndex, setActiveIndex] = useState(0)
+  const [showAllCities, setShowAllCities] = useState(false)
+  const [cityFilter, setCityFilter] = useState("")
+  const wrapperRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    const fetchCities = async () => {
-      try {
-        const response = await fetch(`${API_URL}/cities`)
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`)
-        }
-        const data = await response.json()
-        setCities(data)
-      } catch (e: any) {
-        console.error("Error fetching cities:", e)
-        setError(`Failed to load cities: ${e.message}`)
-      }
-    }
+    fetch(`${API_URL}/stats`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => data && setStats(data))
+      .catch(() => {})
 
-    const fetchAllTheaters = async () => {
-      try {
-        const response = await fetch(`${API_URL}/theaters`)
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`)
-        }
-        const data = await response.json()
-        setAllTheaters(data)
-      } catch (e: any) {
-        console.error("Error fetching all theaters:", e)
-        setError(`Failed to load all theaters: ${e.message}`)
-      }
-    }
-
-    fetchCities()
-    fetchAllTheaters()
+    fetch(`${API_URL}/cities/summary`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => {
+        if (Array.isArray(data)) setCities(data)
+      })
+      .catch(() => {})
+      .finally(() => setLoadingCities(false))
   }, [])
 
-  const handleGo = async () => {
-    setLoading(true);
-    setError(null);
-
-    if (isCitySearch) {
-      if (citySearchQuery.trim()) {
-        router.push(`/theaters/${citySearchQuery.toLowerCase().replace(/\s+/g, "-")}`);
-      } else {
-        setError("Please enter a city name.");
-      }
-    } else { // Theater search
-      if (theaterSearchQuery.trim()) {
-        const encodedQuery = encodeURIComponent(theaterSearchQuery);
-        router.push(`/theaters/search/${encodedQuery}`);
-      } else {
-        setError("Please enter a theater name.");
+  // Close dropdown on outside click
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
+        setFocused(false)
       }
     }
-    setLoading(false);
-  };
+    document.addEventListener("mousedown", onDocClick)
+    return () => document.removeEventListener("mousedown", onDocClick)
+  }, [])
 
-  const handleSuggestionClick = useCallback((city: string) => {
-    setCitySearchQuery(city)
-    setShowSuggestions(false)
-    const sanitizedCity = city.trim().toLowerCase().replace(/\s+/g, "-")
-    router.push(`/theaters/${sanitizedCity}`)
-  }, [router])
-
-  const handleTheaterSuggestionClick = useCallback((theater: Theater) => {
-    setTheaterSearchQuery(theater.name);
-    setShowTheaterSuggestions(false);
-    const sanitizedCity = theater.address?.city?.trim().toLowerCase().replace(/\s+/g, "-");
-    if (sanitizedCity) {
-      router.push(`/theaters/${sanitizedCity}/${theater.id}`);
+  // Live unified theater search
+  useEffect(() => {
+    const q = query.trim()
+    if (!q) {
+      setTheaterHits([])
+      setSearching(false)
+      return
     }
-  }, [router]);
+    const controller = new AbortController()
+    setSearching(true)
+    const timer = setTimeout(() => {
+      fetch(`${API_URL}/theaters/search?q=${encodeURIComponent(q)}&limit=6`, {
+        signal: controller.signal,
+      })
+        .then((r) => (r.ok ? r.json() : []))
+        .then((data) => {
+          if (Array.isArray(data)) setTheaterHits(data)
+        })
+        .catch(() => {})
+        .finally(() => setSearching(false))
+    }, 140)
 
-  const filteredCities = cities.filter(city =>
-    city.toLowerCase().includes(citySearchQuery.toLowerCase())
-  ).slice(0, 5) // Limit to 5 suggestions
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [query])
 
-  const filteredTheaters = allTheaters.filter(theater =>
-    theater.name && theater.name.toLowerCase().includes(theaterSearchQuery.toLowerCase())
-  ).slice(0, 5) // Limit to 5 theater suggestions
+  const qLower = query.trim().toLowerCase()
+  const matchedCities = qLower
+    ? cities
+        .filter((c) => `${c.city}, ${c.state ?? ""}`.toLowerCase().includes(qLower))
+        .slice(0, 4)
+    : []
 
-  const toggleSwitch = () => {
-    setIsCitySearch(!isCitySearch);
-    // Clear both search queries when toggling
-    setCitySearchQuery("");
-    setTheaterSearchQuery("");
-    setShowSuggestions(false);
-    setShowTheaterSuggestions(false);
-    setError(null); // Clear any previous errors
-  };
+  const suggestions: Array<
+    | { kind: "city"; data: CitySummary }
+    | { kind: "theater"; data: Theater }
+  > = [
+    ...matchedCities.map((c) => ({ kind: "city" as const, data: c })),
+    ...theaterHits.map((t) => ({ kind: "theater" as const, data: t })),
+  ]
 
-  const containerStyle = {
-    width: 75,
-    height: 20,
-    backgroundColor: "rgba(0, 0, 0, 0.1)",
-    borderRadius: 10,
-    cursor: "pointer",
-    display: "flex",
-    alignItems: "center",
-    padding: 2.5,
-    margin: "0",
-  };
+  useEffect(() => {
+    setActiveIndex(0)
+  }, [query, matchedCities.length, theaterHits.length])
 
-  const handleStyle = {
-    width: 35,
-    height: 15,
-    backgroundColor: "#4f46e5",
-    borderRadius: "7.5px",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    color: "white",
-    fontWeight: "bold",
-  };
+  const openSuggestion = (item: (typeof suggestions)[number]) => {
+    setFocused(false)
+    if (item.kind === "city") {
+      router.push(cityHref(item.data.city, item.data.state))
+    } else {
+      router.push(theaterHref(item.data))
+    }
+  }
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (suggestions[activeIndex]) {
+      openSuggestion(suggestions[activeIndex])
+      return
+    }
+    const q = query.trim()
+    if (!q) return
+    setFocused(false)
+    router.push(`/theaters/search/${encodeURIComponent(q)}`)
+  }
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (!focused || suggestions.length === 0) return
+    if (e.key === "ArrowDown") {
+      e.preventDefault()
+      setActiveIndex((prev) => (prev + 1) % suggestions.length)
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault()
+      setActiveIndex((prev) => (prev - 1 + suggestions.length) % suggestions.length)
+    } else if (e.key === "Escape") {
+      setFocused(false)
+    }
+  }
+
+  const filteredDirectory = cityFilter.trim()
+    ? cities.filter((c) =>
+        `${c.city}, ${c.state ?? ""}`
+          .toLowerCase()
+          .includes(cityFilter.trim().toLowerCase())
+      )
+    : cities
+
+  const visibleCities = showAllCities || cityFilter.trim()
+    ? filteredDirectory
+    : filteredDirectory.slice(0, 24)
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
-      <div className="container mx-auto px-4 py-8">
-        {/* Header */}
-        <div className="text-center mb-12">
-          <h1 className="text-4xl md:text-6xl font-bold text-gray-900 mb-4">Where2Sit</h1>
-          <p className="text-xl text-gray-600 max-w-2xl mx-auto">Find the Best Seat in Any Theater</p>
-        </div>
+    <div className="max-w-5xl mx-auto px-4 sm:px-6">
+      {/* Hero */}
+      <section className="pt-14 pb-12 sm:pt-20 sm:pb-16">
+        <div className="max-w-2xl mx-auto text-center">
+          {stats && stats.theaters_count > 0 && (
+            <div className="inline-flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 rounded-full border border-zinc-200/90 bg-white px-3.5 py-1.5 text-xs text-zinc-600 mb-6 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              <span className="whitespace-nowrap">
+                <span className="font-mono text-zinc-900 font-medium">
+                  {stats.theaters_count.toLocaleString()}
+                </span>{" "}
+                theaters
+              </span>
+              <span className="text-zinc-300">·</span>
+              <span className="whitespace-nowrap">
+                <span className="font-mono text-zinc-900 font-medium">
+                  {stats.screens_count.toLocaleString()}
+                </span>{" "}
+                screens
+              </span>
+              <span className="text-zinc-300 hidden sm:inline">·</span>
+              <span className="whitespace-nowrap hidden sm:inline">
+                {stats.states_count} states verified
+              </span>
+            </div>
+          )}
 
-        {/* Home Screen */}
-        <Card className="max-w-lg mx-auto w-full shadow-xl border-0 bg-white/80 backdrop-blur-sm">
-          {/* Toggle Switch */}
-          <CardHeader className="pt-4 pb-2 flex flex-row items-center justify-center space-x-2">
-            <span className={`text-lg font-bold ${isCitySearch ? 'text-gray-900' : 'text-gray-400'} transition-colors duration-200`}>City</span>
-            <button
-              className="relative rounded-full transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
-              style={{
-                  ...containerStyle,
-                  justifyContent: isCitySearch ? "flex-start" : "flex-end",
-                  margin: "0",
-              }}
-              onClick={toggleSwitch}
-            >
-              <motion.div
-                  style={handleStyle}
-                  layout
-                  transition={{
-                      type: "spring",
-                      visualDuration: 0.2,
-                      bounce: 0.2,
+          <h1 className="font-display text-4xl sm:text-5xl font-semibold tracking-[-0.035em] text-zinc-950 leading-[1.08]">
+            Find the best seat in any theater.
+          </h1>
+          <p className="mt-4 text-base sm:text-[17px] text-zinc-500 leading-relaxed max-w-lg mx-auto">
+            Look up verified auditorium counts and community-picked sweet spots before you book.
+          </p>
+
+          {/* Unified Instant Search */}
+          <div ref={wrapperRef} className="relative mt-8 max-w-xl mx-auto text-left">
+            <form onSubmit={handleSubmit}>
+              <div
+                className={`flex items-center h-13 rounded-2xl border bg-white px-4 transition-all shadow-[0_2px_10px_rgba(0,0,0,0.04)] ${
+                  focused
+                    ? "border-zinc-900 ring-4 ring-zinc-900/5"
+                    : "border-zinc-200 hover:border-zinc-300"
+                }`}
+              >
+                <Search className="w-4 h-4 text-zinc-400 shrink-0 mr-3" />
+                <input
+                  id="global-search"
+                  type="text"
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value)
+                    setFocused(true)
                   }}
-              />
-            </button>
-            <span className={`text-lg font-bold ${!isCitySearch ? 'text-gray-900' : 'text-gray-400'} transition-colors duration-200`}>Theater</span>
-          </CardHeader>
-          <CardContent className="space-y-6 px-8 py-4">
-            {isCitySearch ? (
-              <div className="space-y-2">
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
-                  <Input
-                    id="city-search"
-                    placeholder="Enter city..."
-                    value={citySearchQuery}
-                    onChange={(e) => {
-                      setCitySearchQuery(e.target.value)
-                      setShowSuggestions(true)
+                  onFocus={() => setFocused(true)}
+                  onKeyDown={handleKeyDown}
+                  placeholder="Search AMC Metreon, Alamo Drafthouse, New York..."
+                  autoComplete="off"
+                  className="w-full py-3.5 text-[15px] bg-transparent text-zinc-950 placeholder:text-zinc-400 focus:outline-none"
+                />
+                {searching && (
+                  <Loader2 className="w-4 h-4 text-zinc-400 animate-spin mr-2 shrink-0" />
+                )}
+                {query && !searching && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuery("")
+                      setTheaterHits([])
                     }}
-                    onFocus={() => setShowSuggestions(true)}
-                    onBlur={() => setTimeout(() => setShowSuggestions(false), 100)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        handleGo()
-                      }
-                    }}
-                    className="pl-10 h-12 text-base"
-                  />
-                  {showSuggestions && citySearchQuery.length > 0 && filteredCities.length > 0 && (
-                    <ul className="absolute z-10 w-full bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-md mt-1 shadow-lg max-h-60 overflow-y-auto">
-                      {filteredCities.map((city) => (
-                        <li
-                          key={city}
-                          className="px-4 py-2 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-600 text-left"
-                          onMouseDown={() => handleSuggestionClick(city)}
-                        >
-                          {city}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
+                    className="p-1 text-zinc-400 hover:text-zinc-700 mr-1 rounded-md"
+                    aria-label="Clear search"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  className="h-8 px-3.5 rounded-xl bg-zinc-950 text-white text-xs font-medium hover:bg-zinc-800 transition-colors shrink-0"
+                >
+                  Search
+                </button>
               </div>
-            ) : (
-              <div className="space-y-2">
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
-                  <Input
-                    id="theater-search"
-                    placeholder="Enter theater name..."
-                    value={theaterSearchQuery}
-                    onChange={(e) => {
-                      setTheaterSearchQuery(e.target.value);
-                      setShowTheaterSuggestions(true);
-                    }}
-                    onFocus={() => setShowTheaterSuggestions(true)}
-                    onBlur={() => setTimeout(() => setShowTheaterSuggestions(false), 100)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        handleGo();
-                      }
-                    }}
-                    className="pl-10 h-12 text-base"
-                  />
-                  {showTheaterSuggestions && theaterSearchQuery.length > 0 && filteredTheaters.length > 0 && (
-                    <ul className="absolute z-10 w-full bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-md mt-1 shadow-lg max-h-60 overflow-y-auto">
-                      {filteredTheaters.map((theater) => (
-                        <li
-                          key={theater.id}
-                          className="px-4 py-2 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-600 text-left"
-                          onMouseDown={() => handleTheaterSuggestionClick(theater)}
-                        >
-                          {theater.name} ({theater.address?.city})
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
+            </form>
+
+            {/* Instant Dropdown */}
+            {focused && qLower.length > 0 && (
+              <div className="absolute left-0 right-0 top-full mt-2 z-30 rounded-2xl border border-zinc-200 bg-white shadow-xl overflow-hidden p-1.5">
+                {suggestions.length === 0 && !searching ? (
+                  <div className="px-4 py-6 text-center text-sm text-zinc-500">
+                    No direct matches for &ldquo;{query}&rdquo;. Press Enter for full search.
+                  </div>
+                ) : (
+                  <>
+                    {matchedCities.length > 0 && (
+                      <div className="mb-1">
+                        <div className="px-3 py-1.5 text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+                          Cities
+                        </div>
+                        {matchedCities.map((c, idx) => (
+                          <button
+                            key={`${c.city}-${c.state}`}
+                            type="button"
+                            onMouseEnter={() => setActiveIndex(idx)}
+                            onMouseDown={(e) => {
+                              e.preventDefault()
+                              openSuggestion({ kind: "city", data: c })
+                            }}
+                            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-colors ${
+                              activeIndex === idx
+                                ? "bg-zinc-100 text-zinc-950"
+                                : "text-zinc-700 hover:bg-zinc-50"
+                            }`}
+                          >
+                            <span className="flex items-center gap-2.5 text-sm font-medium">
+                              <MapPin className="w-3.5 h-3.5 text-zinc-400" />
+                              {c.city}
+                              {c.state ? `, ${c.state}` : ""}
+                            </span>
+                            <span className="font-mono text-xs text-zinc-400">
+                              {c.theaters_count} theaters
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {theaterHits.length > 0 && (
+                      <div>
+                        <div className="px-3 py-1.5 text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+                          Theaters
+                        </div>
+                        {theaterHits.map((t, tIdx) => {
+                          const idx = matchedCities.length + tIdx
+                          return (
+                            <button
+                              key={t.id}
+                              type="button"
+                              onMouseEnter={() => setActiveIndex(idx)}
+                              onMouseDown={(e) => {
+                                e.preventDefault()
+                                openSuggestion({ kind: "theater", data: t })
+                              }}
+                              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-colors ${
+                                activeIndex === idx
+                                  ? "bg-zinc-100 text-zinc-950"
+                                  : "text-zinc-700 hover:bg-zinc-50"
+                              }`}
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <Film className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                                <div className="min-w-0">
+                                  <div className="text-sm font-medium text-zinc-950 truncate">
+                                    {t.name}
+                                  </div>
+                                  <div className="text-xs text-zinc-500 truncate">
+                                    {[t.city, t.state].filter(Boolean).join(", ")}
+                                  </div>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0 ml-3">
+                                <span className="font-mono text-xs text-zinc-400">
+                                  {t.screens_count} scr
+                                </span>
+                                <ArrowRight className="w-3.5 h-3.5 text-zinc-300" />
+                              </div>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </>
+                )}
               </div>
             )}
+          </div>
 
-            <MotionGradientButton
-              onClick={handleGo}
-              className="w-full h-12 text-base bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 rounded-lg"
-            >
-              {loading ? "Searching..." : "Go"}
-            </MotionGradientButton>
-            {error && <div className="text-center text-red-500 text-sm mt-2">Error: {error}</div>}
-          </CardContent>
-        </Card>
-      </div>
+          {/* Quick Jump Chips */}
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-1.5 text-xs text-zinc-500">
+            <span className="text-zinc-400 mr-1">Popular:</span>
+            {[
+              { city: "New York", state: "NY" },
+              { city: "Los Angeles", state: "CA" },
+              { city: "Chicago", state: "IL" },
+              { city: "San Francisco", state: "CA" },
+              { city: "Austin", state: "TX" },
+              { city: "Seattle", state: "WA" },
+            ].map((item) => (
+              <Link
+                key={`${item.city}-${item.state}`}
+                href={cityHref(item.city, item.state)}
+                className="px-2.5 py-1 rounded-full border border-zinc-200/90 bg-white text-zinc-600 hover:text-zinc-950 hover:border-zinc-300 transition-colors"
+              >
+                {item.city}
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Subtle Architectural Sweet-Spot Diagram Strip */}
+      <section className="pb-14">
+        <div className="rounded-2xl border border-zinc-200/80 bg-white px-6 py-6 sm:px-8 sm:py-7 flex flex-col md:flex-row items-center justify-between gap-6">
+          <div className="max-w-md space-y-2 text-center md:text-left">
+            <div className="text-[11px] font-mono uppercase tracking-[0.18em] text-zinc-400">
+              How it works
+            </div>
+            <h2 className="font-display text-xl font-semibold tracking-tight text-zinc-950">
+              Every auditorium has one ideal row.
+            </h2>
+            <p className="text-sm text-zinc-500 leading-relaxed">
+              Pick a verified US theater, select your screen number, and see the exact seat
+              moviegoers recommend—or log your own after the credits roll.
+            </p>
+          </div>
+
+          {/* Minimal Schematic Sweet Spot Graphic */}
+          <div className="shrink-0 w-full max-w-[270px] rounded-xl border border-zinc-100 bg-[#FAFAFA] px-5 py-4">
+            <svg viewBox="0 0 220 18" className="w-full h-4 mb-2" aria-hidden="true">
+              <path
+                d="M 10 14 Q 110 2 210 14"
+                fill="none"
+                stroke="#18181B"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+            </svg>
+            <div className="flex flex-col items-center gap-1.5">
+              {["D", "E", "F", "G", "H"].map((row) => (
+                <div key={row} className="flex items-center gap-1.5">
+                  <span className="w-3 font-mono text-[9px] text-zinc-400">{row}</span>
+                  {Array.from({ length: 11 }, (_, idx) => {
+                    const isSpot = row === "G" && idx === 5
+                    return (
+                      <span
+                        key={idx}
+                        className={`w-2.5 h-2.5 rounded-[3px] ${
+                          isSpot
+                            ? "bg-amber-600 ring-4 ring-amber-500/20"
+                            : "bg-zinc-200/90"
+                        }`}
+                      />
+                    )
+                  })}
+                </div>
+              ))}
+            </div>
+            <div className="mt-3 flex items-center justify-between text-[11px]">
+              <span className="text-zinc-400">Community pick</span>
+              <span className="font-mono font-semibold text-amber-700 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-md">
+                G6
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Major Cities Directory */}
+      <section id="cities" className="scroll-mt-20">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-5">
+          <div>
+            <h2 className="font-display text-lg font-semibold tracking-tight text-zinc-950">
+              Browse by city
+            </h2>
+            <p className="text-sm text-zinc-500 mt-0.5">
+              {cities.length > 0
+                ? `${cities.length.toLocaleString()} cities with verified active theaters`
+                : "Verified theaters across major US cities"}
+            </p>
+          </div>
+
+          <div className="relative w-full sm:w-60">
+            <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={cityFilter}
+              onChange={(e) => setCityFilter(e.target.value)}
+              placeholder="Filter cities..."
+              className="w-full h-9 pl-8 pr-3 rounded-lg border border-zinc-200 bg-white text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900 transition-colors"
+            />
+          </div>
+        </div>
+
+        {loadingCities ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {Array.from({ length: 12 }).map((_, i) => (
+              <div
+                key={i}
+                className="h-[68px] rounded-xl border border-zinc-200/70 bg-white animate-pulse"
+              />
+            ))}
+          </div>
+        ) : visibleCities.length === 0 ? (
+          <div className="rounded-xl border border-zinc-200/80 bg-white py-12 text-center text-sm text-zinc-500">
+            No cities matching &ldquo;{cityFilter}&rdquo;.
+          </div>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {visibleCities.map((c) => (
+                <Link
+                  key={`${c.city}-${c.state}`}
+                  href={cityHref(c.city, c.state)}
+                  className="group flex items-center justify-between rounded-xl border border-zinc-200/80 bg-white px-4 py-3.5 hover:border-zinc-400 transition-colors"
+                >
+                  <div className="min-w-0">
+                    <div className="font-medium text-sm text-zinc-950 truncate group-hover:text-black">
+                      {c.city}
+                      {c.state && (
+                        <span className="text-zinc-400 font-normal">, {c.state}</span>
+                      )}
+                    </div>
+                    <div className="mt-0.5 font-mono text-xs text-zinc-400">
+                      {c.theaters_count} {c.theaters_count === 1 ? "theater" : "theaters"} ·{" "}
+                      {c.screens_count} {c.screens_count === 1 ? "screen" : "screens"}
+                    </div>
+                  </div>
+                  <ArrowRight className="w-4 h-4 text-zinc-300 group-hover:text-zinc-900 group-hover:translate-x-0.5 transition-all shrink-0 ml-2" />
+                </Link>
+              ))}
+            </div>
+
+            {!cityFilter.trim() && filteredDirectory.length > 24 && (
+              <div className="mt-6 text-center">
+                <button
+                  type="button"
+                  onClick={() => setShowAllCities((prev) => !prev)}
+                  className="inline-flex items-center gap-2 h-9 px-4 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-700 hover:border-zinc-400 hover:text-zinc-950 transition-colors"
+                >
+                  {showAllCities
+                    ? "Show fewer cities"
+                    : `Show all ${filteredDirectory.length} cities`}
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </section>
     </div>
   )
 }

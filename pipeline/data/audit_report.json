@@ -1,0 +1,328 @@
+{
+  "generated_at": "2026-12-18T14:11:54Z",
+  "summary": {
+    "total_verified_theaters": 1017,
+    "total_verified_screens": 10776,
+    "unique_cities": 461,
+    "unique_states": 38,
+    "verification_breakdown": {
+      "verified_multi": 893,
+      "verified_indie": 113,
+      "verified_chain": 11
+    },
+    "discrepancies_resolved": 12,
+    "excluded_count": 585,
+    "excluded_reasons": {
+      "unverified_screen_count": 47,
+      "excluded_non_standard_venue": 4,
+      "not_dedicated_public_cinema": 494,
+      "indie_no_official_website_to_verify": 17,
+      "duplicate_of_fandango_theater": 13,
+      "indie_website_unreachable": 10
+    }
+  },
+  "top_cities": [
+    [
+      "New York, NY",
+      28
+    ],
+    [
+      "Austin, TX",
+      21
+    ],
+    [
+      "San Antonio, TX",
+      18
+    ],
+    [
+      "Portland, OR",
+      17
+    ],
+    [
+      "Chicago, IL",
+      16
+    ],
+    [
+      "Los Angeles, CA",
+      14
+    ],
+    [
+      "Atlanta, GA",
+      14
+    ],
+    [
+      "Houston, TX",
+      14
+    ],
+    [
+      "Indianapolis, IN",
+      13
+    ],
+    [
+      "Las Vegas, NV",
+      13
+    ],
+    [
+      "Dallas, TX",
+      13
+    ],
+    [
+      "San Francisco, CA",
+      12
+    ],
+    [
+      "Seattle, WA",
+      12
+    ],
+    [
+      "El Paso, TX",
+      11
+    ],
+    [
+      "Albuquerque, NM",
+      10
+    ],
+    [
+      "Brooklyn, NY",
+      10
+    ],
+    [
+      "Fort Worth, TX",
+      10
+    ],
+    [
+      "Phoenix, AZ",
+      9
+    ],
+    [
+      "Tucson, AZ",
+      9
+    ],
+    [
+      "Sacramento, CA",
+      9
+    ],
+    [
+      "San Diego, CA",
+      9
+    ],
+    [
+      "Washington, DC",
+      9
+    ],
+    [
+      "Miami, FL",
+      9
+    ],
+    [
+      "Columbus, OH",
+      9
+    ],
+    [
+      "St. Louis, MO",
+      8
+    ],
+    [
+      "Charlotte, NC",
+      8
+    ],
+    [
+      "Raleigh, NC",
+      8
+    ],
+    [
+      "Colorado Springs, CO",
+      7
+    ],
+    [
+      "Denver, CO",
+      7
+    ],
+    [
+      "Orlando, FL",
+      7
+    ],
+    [
+      "Baltimore, MD",
+      7
+    ],
+    [
+      "Omaha, NE",
+      7
+    ],
+    [
+      "Cincinnati, OH",
+      7
+    ],
+    [
+      "Oklahoma City, OK",
+      7
+    ],
+    [
+      "Tulsa, OK",
+      7
+    ],
+    [
+      "Pittsburgh, PA",
+      7
+    ],
+    [
+      "San Jose, CA",
+      6
+    ],
+    [
+      "Tampa, FL",
+      6
+    ],
+    [
+      "Wichita, KS",
+      6
+    ],
+    [
+      "Philadelphia, PA",
+      6
+    ]
+  ],
+  "top_brands": [
+    [
+      "AMC Theatres",
+      235
+    ],
+    [
+      "Independent",
+      156
+    ],
+    [
+      "Regal",
+      150
+    ],
+    [
+      "Cinemark",
+      106
+    ],
+    [
+      "Alamo Drafthouse",
+      28
+    ],
+    [
+      "Landmark Theatres",
+      20
+    ],
+    [
+      "Marcus Theatres",
+      19
+    ],
+    [
+      "Harkins Theatres",
+      16
+    ],
+    [
+      "Flix Brewhouse",
+      9
+    ],
+    [
+      "B&B Theatres",
+      9
+    ],
+    [
+      "Santikos",
+      9
+    ],
+    [
+      "Cin\u00e9polis",
+      8
+    ],
+    [
+      "Showcase Cinemas",
+      8
+    ],
+    [
+      "CMX Cinemas",
+      7
+    ],
+    [
+      "Studio Movie Grill",
+      6
+    ],
+    [
+      "Cinema West",
+      6
+    ],
+    [
+      "Angelika Film Center",
+      6
+    ],
+    [
+      "Consolidated Theatres",
+      6
+    ],
+    [
+      "Phoenix Theatres",
+      6
+    ],
+    [
+      "Malco Theatres",
+      6
+    ],
+    [
+      "Hooky Entertainment",
+      6
+    ],
+    [
+      "Regency Theatres",
+      5
+    ],
+    [
+      "Starlight Cinemas",
+      5
+    ],
+    [
+      "Galaxy Theatres",
+      5
+    ],
+    [
+      "LOOK Dine-In Cinemas",
+      5
+    ]
+  ],
+  "states": {
+    "AZ": 30,
+    "CA": 183,
+    "CO": 27,
+    "CT": 2,
+    "DC": 9,
+    "FL": 49,
+    "GA": 17,
+    "HI": 12,
+    "IA": 8,
+    "ID": 6,
+    "IL": 31,
+    "IN": 19,
+    "KS": 11,
+    "KY": 8,
+    "LA": 7,
+    "MA": 36,
+    "MD": 24,
+    "MI": 7,
+    "MN": 20,
+    "MO": 20,
+    "MS": 1,
+    "NC": 22,
+    "NE": 9,
+    "NJ": 26,
+    "NM": 10,
+    "NV": 20,
+    "NY": 62,
+    "OH": 36,
+    "OK": 21,
+    "OR": 26,
+    "PA": 26,
+    "RI": 5,
+    "TN": 15,
+    "TX": 115,
+    "UT": 12,
+    "VA": 29,
+    "WA": 37,
+    "WI": 19
+  }
+}
